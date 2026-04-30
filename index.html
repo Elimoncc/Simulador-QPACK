@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador QPACK - HTTP/3</title>
+    <style>
+        :root {
+            --primary: #1a3c6e;
+            --primary-light: #2a5a9e;
+            --accent: #00b4d8;
+            --bg: #f8f9fc;
+            --card: #ffffff;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, #f6f8fa, #d9e2ec);
+            color: #333;
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        .contenedor {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            color: var(--primary);
+            font-size: 2.6rem;
+            font-weight: 700;
+        }
+
+        .subtitulo {
+            color: #555;
+            font-size: 1.15rem;
+        }
+
+        .seccion {
+            background: var(--card);
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 12px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.08);
+        }
+
+        h2 {
+            color: var(--primary);
+            font-size: 1.35rem;
+            margin-bottom: 16px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e0e7ff;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .numero-seccion {
+            background: var(--primary);
+            color: white;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+
+        textarea,
+        pre {
+            width: 100%;
+            font-family: 'Consolas', 'Courier New', monospace;
+            padding: 16px;
+            border: 2px solid #e0e7ff;
+            border-radius: 8px;
+            background: #fafcff;
+            font-size: 0.95rem;
+        }
+
+        textarea {
+            height: 200px;
+            resize: vertical;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(0, 180, 216, 0.2);
+        }
+
+        pre {
+            min-height: 160px;
+            white-space: pre-wrap;
+            word-break: break-all;
+            background: #f1f5f9;
+        }
+
+        .log {
+            background: #0f172a;
+            color: #94a3b8;
+            padding: 16px;
+            height: 280px;
+            overflow-y: auto;
+            border-radius: 10px;
+            font-family: monospace;
+            font-size: 0.9rem;
+            border: 1px solid #334155;
+        }
+
+        button {
+            padding: 12px 22px;
+            margin: 6px 8px 6px 0;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        button:hover {
+            background: var(--primary-light);
+            transform: translateY(-2px);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        th {
+            background: var(--primary);
+            color: white;
+            padding: 14px 12px;
+            text-align: left;
+        }
+
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        tr:hover {
+            background: #f8fafc;
+        }
+
+        .barra-info {
+            background: #e0f2fe;
+            padding: 14px 20px;
+            border-radius: 10px;
+            margin: 15px 0;
+            color: #0c4a6e;
+            font-weight: 500;
+        }
+
+        .pie-pagina {
+            text-align: center;
+            margin-top: 50px;
+            color: #64748b;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="contenedor">
+        <header>
+            <h1>Simulador QPACK</h1>
+            <p class="subtitulo">Compresión de Headers HTTP/3</p>
+        </header>
+
+        <div class="seccion">
+            <h2><span class="numero-seccion">1</span> Headers de entrada (JSON)</h2>
+            <textarea id="entradaHeaders" placeholder='{
+  ":method": "GET",
+  ":scheme": "https",
+  ":path": "/",
+  ":authority": "example.com",
+  "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+  "accept": "text/html"
+}'></textarea>
+
+            <div style="margin-top:15px">
+                <button onclick="comprimirHeaders()">Comprimir Headers (Encode)</button>
+                <button onclick="decodificarHeaders()">Decodificar Headers</button>
+                <button onclick="reiniciarSimulador()">Reiniciar Simulador</button>
+            </div>
+        </div>
+
+        <div class="seccion">
+            <h2><span class="numero-seccion">2</span> Resultado de la Compresión (Header Block)</h2>
+            <pre id="salidaCodificada">Presiona "Comprimir Headers" para ver el resultado...</pre>
+        </div>
+
+        <div class="seccion">
+            <h2><span class="numero-seccion">3</span> Headers Decodificados</h2>
+            <pre id="salidaDecodificada">Los headers decodificados aparecerán aquí...</pre>
+        </div>
+
+        <div class="seccion">
+            <h2><span class="numero-seccion">4</span> Logs de Instrucciones (Encoder Stream + Decoder Stream)</h2>
+            <div id="areaLog" class="log"></div>
+            <button onclick="limpiarLog()">Limpiar Log</button>
+        </div>
+
+        <div class="seccion">
+            <h2><span class="numero-seccion">5</span> Tabla Estática (RFC 9204)</h2>
+            <div id="contenedorTablaEstatica"></div>
+        </div>
+
+        <div class="seccion">
+            <h2><span class="numero-seccion">6</span> Tabla Dinámica</h2>
+            <div class="barra-info">
+                Capacidad: <strong id="capacidadActual">4096</strong> bytes |
+                Usado: <strong id="espacioUsado">0</strong> bytes |
+                Insert Count: <strong id="contadorInserciones">0</strong>
+            </div>
+            <div style="margin-bottom:12px">
+                <button onclick="cambiarCapacidad()">Cambiar Capacidad</button>
+                <button onclick="insertarLiteralManual()">Insertar nuevo</button>
+            </div>
+            <div id="contenedorTablaDinamica"></div>
+        </div>
+    </div>
+
+    <div class="pie-pagina">
+        Simulador QPACK - Hecho por Belen Jhesica
+    </div>
+
+    <script>
+        const tablaEstaticaQPACK = [
+            { name: ":authority", value: "" },
+            { name: ":path", value: "/" },
+            { name: "age", value: "0" },
+            { name: "content-disposition", value: "" },
+            { name: "content-length", value: "0" },
+            { name: "content-type", value: "application/dns-message" },
+            { name: "content-type", value: "application/javascript" },
+            { name: "content-type", value: "application/json" },
+            { name: "content-type", value: "application/x-www-form-urlencoded" },
+            { name: "content-type", value: "image/gif" },
+            { name: "content-type", value: "image/jpeg" },
+            { name: "content-type", value: "image/png" },
+            { name: "content-type", value: "text/css" },
+            { name: "content-type", value: "text/html; charset=utf-8" },
+            { name: "content-type", value: "text/plain" },
+            { name: "cookie", value: "" },
+            { name: "date", value: "" },
+            { name: "etag", value: "" },
+            { name: "if-modified-since", value: "" },
+            { name: "if-none-match", value: "" },
+            { name: "last-modified", value: "" },
+            { name: "link", value: "" },
+            { name: "location", value: "" },
+            { name: "referer", value: "" },
+            { name: "server", value: "" },
+            { name: "set-cookie", value: "" },
+            { name: "user-agent", value: "" },
+        ];
+
+        let tablaDinamica = [];           
+        let capacidadDinamica = 4096;
+        let contadorInserciones = 0;
+
+        function calcularTamanioEntrada(nombre, valor) {
+            return nombre.length + valor.length + 32;
+        }
+
+        function expulsarEntradasDinamicas(espacioNecesario) {
+            let espacioUsado = tablaDinamica.reduce((sum, e) => sum + e.size, 0);
+            while (espacioUsado + espacioNecesario > capacidadDinamica && tablaDinamica.length > 0) {
+                const expulsada = tablaDinamica.shift();
+                espacioUsado -= expulsada.size;
+                agregarLog(`Eviction: Se eliminó entrada dinámica (índice absoluto ${expulsada.indiceAbsoluto})`);
+            }
+        }
+
+        function actualizarTablaDinamica() {
+            let html = `<table>
+                <tr><th>Índice Absoluto</th><th>Nombre</th><th>Valor</th><th>Tamaño</th></tr>`;
+
+            let espacioUsado = 0;
+            tablaDinamica.forEach((entrada, i) => {
+                espacioUsado += entrada.size;
+                html += `<tr>
+                    <td><strong>${entrada.indiceAbsoluto}</strong></td>
+                    <td>${entrada.name}</td>
+                    <td>${entrada.value || '<span style="color:#888">(vacío)</span>'}</td>
+                    <td>${entrada.size}</td>
+                </tr>`;
+            });
+            html += `</table>`;
+
+            document.getElementById('contenedorTablaDinamica').innerHTML = html;
+            document.getElementById('espacioUsado').textContent = espacioUsado;
+            document.getElementById('contadorInserciones').textContent = contadorInserciones;
+        }
+
+        function agregarLog(mensaje) {
+            const logEl = document.getElementById('areaLog');
+            const hora = new Date().toLocaleTimeString('es-ES', { hour12: false });
+            logEl.innerHTML += `<div>[${hora}] ${mensaje}</div>`;
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        function limpiarLog() {
+            document.getElementById('areaLog').innerHTML = '';
+        }
+
+        function renderizarTablaEstatica() {
+            let html = `<table>
+                <tr><th>Índice</th><th>Nombre</th><th>Valor</th></tr>`;
+
+            tablaEstaticaQPACK.forEach((entrada, i) => {
+                html += `<tr>
+                    <td>${i}</td>
+                    <td><strong>${entrada.name}</strong></td>
+                    <td>${entrada.value || '<span style="color:#888">(vacío)</span>'}</td>
+                </tr>`;
+            });
+            html += `</table>`;
+            document.getElementById('contenedorTablaEstatica').innerHTML = html;
+        }
+
+        function buscarExactoEnEstatica(nombre, valor) {
+            return tablaEstaticaQPACK.findIndex(e => e.name === nombre && e.value === valor);
+        }
+
+        function buscarNombreEnEstatica(nombre) {
+            return tablaEstaticaQPACK.findIndex(e => e.name === nombre);
+        }
+
+        function buscarEnDinamica(nombre, valor = null) {
+            for (let i = tablaDinamica.length - 1; i >= 0; i--) {
+                const e = tablaDinamica[i];
+                if (e.name === nombre && (valor === null || e.value === valor)) {
+                    return { indiceRelativo: i, indiceAbsoluto: e.indiceAbsoluto };
+                }
+            }
+            return null;
+        }
+
+        function comprimirHeaders() {
+            const textoEntrada = document.getElementById('entradaHeaders').value.trim();
+            let headers;
+            try {
+                headers = JSON.parse(textoEntrada);
+            } catch (e) {
+                alert("Error: El JSON ingresado no es válido");
+                return;
+            }
+
+            let lineasCodificadas = [];
+            let insertCountRequerido = contadorInserciones;
+
+            agregarLog("<strong>Iniciando codificación QPACK...</strong>");
+
+            for (let [nombre, valor] of Object.entries(headers)) {
+                valor = String(valor);
+
+                let indice = buscarExactoEnEstatica(nombre, valor);
+                if (indice !== -1) {
+                    lineasCodificadas.push(`Indexed (Static ${indice}): ${nombre}: ${valor}`);
+                    agregarLog(`✓ Indexed Static [${indice}]: <strong>${nombre}: ${valor}</strong>`);
+                    continue;
+                }
+
+                indice = buscarNombreEnEstatica(nombre);
+                if (indice !== -1) {
+                    lineasCodificadas.push(`Literal with Name Reference (Static ${indice}): ${nombre} = "${valor}"`);
+                    agregarLog(`→ Literal Name Ref (Static ${indice}): <strong>${nombre}</strong> = "${valor}"`);
+                    continue;
+                }
+
+                const encontradoDinamicoExacto = buscarEnDinamica(nombre, valor);
+                if (encontradoDinamicoExacto) {
+                    lineasCodificadas.push(`Indexed (Dynamic abs ${encontradoDinamicoExacto.indiceAbsoluto}): ${nombre}: ${valor}`);
+                    agregarLog(`✓ Indexed Dynamic [abs ${encontradoDinamicoExacto.indiceAbsoluto}]: <strong>${nombre}: ${valor}</strong>`);
+                    insertCountRequerido = Math.max(insertCountRequerido, encontradoDinamicoExacto.indiceAbsoluto + 1);
+                    continue;
+                }
+
+                const encontradoDinamicoNombre = buscarEnDinamica(nombre);
+                if (encontradoDinamicoNombre) {
+                    lineasCodificadas.push(`Literal with Name Reference (Dynamic abs ${encontradoDinamicoNombre.indiceAbsoluto}): ${nombre} = "${valor}"`);
+                    agregarLog(`→ Literal Name Ref (Dynamic): <strong>${nombre}</strong> = "${valor}"`);
+                    insertCountRequerido = Math.max(insertCountRequerido, encontradoDinamicoNombre.indiceAbsoluto + 1);
+                    continue;
+                }
+
+                const tamanio = calcularTamanioEntrada(nombre, valor);
+                if (tamanio <= capacidadDinamica) {
+                    expulsarEntradasDinamicas(tamanio);
+                    tablaDinamica.push({
+                        name: nombre,
+                        value: valor,
+                        size: tamanio,
+                        indiceAbsoluto: contadorInserciones
+                    });
+                    contadorInserciones++;
+                    agregarLog(`Insert With Literal Name → <strong>${nombre}: ${valor}</strong> (abs ${contadorInserciones - 1})`);
+                    insertCountRequerido = Math.max(insertCountRequerido, contadorInserciones);
+                }
+
+                lineasCodificadas.push(`Literal with Literal Name: ${nombre} = "${valor}"`);
+                agregarLog(`Literal completo (sin indexar): <strong>${nombre}: ${valor}</strong>`);
+            }
+
+            const resultado = `Required Insert Count: ${insertCountRequerido}\n\n` + lineasCodificadas.join('\n\n');
+            document.getElementById('salidaCodificada').textContent = resultado;
+
+            actualizarTablaDinamica();
+            agregarLog(`<strong>Codificación finalizada.</strong> Required Insert Count = ${insertCountRequerido}`);
+        }
+
+        function decodificarHeaders() {
+            const texto = document.getElementById('salidaCodificada').textContent;
+            if (!texto || texto.includes("Presiona")) {
+                alert("Primero debes comprimir algunos headers");
+                return;
+            }
+
+            const headersDecodificados = {};
+            const lineas = texto.split('\n');
+
+            lineas.forEach(linea => {
+                if (linea.includes("Static") || linea.includes("Dynamic")) {
+                    const coincidenciaNombre = linea.match(/:(.+?)(?=\s*=|\s*:|$)/);
+                    if (coincidenciaNombre) {
+                        const nombre = coincidenciaNombre[1].trim();
+                        const coincidenciaValor = linea.match(/=\s*"?(.*)"?$/);
+                        headersDecodificados[nombre] = coincidenciaValor ? coincidenciaValor[1].trim() : "presente";
+                    }
+                }
+            });
+
+            document.getElementById('salidaDecodificada').textContent = JSON.stringify(headersDecodificados, null, 2);
+            agregarLog("Decodificación simulada completada.");
+        }
+
+        function cambiarCapacidad() {
+            const nuevaCapacidad = parseInt(prompt("Nueva capacidad de la tabla dinámica (bytes):", capacidadDinamica));
+            if (!isNaN(nuevaCapacidad) && nuevaCapacidad >= 0) {
+                capacidadDinamica = nuevaCapacidad;
+                document.getElementById('capacidadActual').textContent = capacidadDinamica;
+                expulsarEntradasDinamicas(0);
+                actualizarTablaDinamica();
+                agregarLog(`Set Dynamic Table Capacity → <strong>${capacidadDinamica}</strong> bytes`);
+            }
+        }
+
+        function insertarLiteralManual() {
+            const nombre = prompt("Nombre del header:");
+            if (!nombre) return;
+            const valor = prompt("Valor del header:", "") || "";
+
+            const tamanio = calcularTamanioEntrada(nombre, valor);
+            if (tamanio > capacidadDinamica) {
+                alert("La entrada es demasiado grande para la capacidad actual.");
+                return;
+            }
+
+            expulsarEntradasDinamicas(tamanio);
+            tablaDinamica.push({
+                name: nombre,
+                value: valor,
+                size: tamanio,
+                indiceAbsoluto: contadorInserciones
+            });
+            contadorInserciones++;
+            agregarLog(`Inserción manual: <strong>${nombre}: ${valor}</strong>`);
+            actualizarTablaDinamica();
+        }
+
+        function reiniciarSimulador() {
+            if (confirm("¿Estás seguro de reiniciar todo el simulador? Se borrará la tabla dinámica.")) {
+                tablaDinamica = [];
+                contadorInserciones = 0;
+                actualizarTablaDinamica();
+                document.getElementById('salidaCodificada').textContent = "Presiona \"Comprimir Headers\" para ver el resultado...";
+                document.getElementById('salidaDecodificada').textContent = "Los headers decodificados aparecerán aquí...";
+                limpiarLog();
+                agregarLog("Simulador reiniciado completamente.");
+            }
+        }
+
+        window.onload = () => {
+            renderizarTablaEstatica();
+            actualizarTablaDinamica();
+            agregarLog("Simulador QPACK iniciado correctamente.");
+            agregarLog("Recuerda usar la tabla estática siempre que sea posible para mejor compresión.");
+        };
+    </script>
+</body>
+
+</html>
